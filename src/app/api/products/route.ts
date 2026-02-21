@@ -1,29 +1,28 @@
 import { NextResponse } from "next/server";
-
-type Product = { id: number; name: string; price: number; updatedAt: string };
-
-let PRODUCTS: Product[] = [
-  { id: 1, name: "Keyboard", price: 25, updatedAt: new Date().toISOString() },
-  { id: 2, name: "Mouse", price: 15, updatedAt: new Date().toISOString() },
-  { id: 3, name: "Monitor", price: 120, updatedAt: new Date().toISOString() },
-];
+import { addProduct, listProducts, updateProduct } from "@/lib/products-store";
 
 export async function GET() {
   return NextResponse.json({
-    items: PRODUCTS,
+    items: listProducts(),
     serverTime: new Date().toISOString(),
   });
 }
 
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => null) as null | { id: number; price?: number; name?: string };
-  if (!body?.id) return NextResponse.json({ error: "id required" }, { status: 400 });
+  const body = (await req.json().catch(() => null)) as null | { name?: string; price?: number };
+  if (!body?.name || typeof body.price !== "number") {
+    return NextResponse.json({ error: "name & price required" }, { status: 400 });
+  }
+  const item = addProduct(body.name, body.price);
+  return NextResponse.json({ ok: true, item });
+}
 
-  PRODUCTS = PRODUCTS.map(p =>
-    p.id === body.id
-      ? { ...p, ...body, updatedAt: new Date().toISOString() }
-      : p
-  );
+export async function PUT(req: Request) {
+  const body = (await req.json().catch(() => null)) as null | { id?: number; name?: string; price?: number };
+  if (typeof body?.id !== "number") return NextResponse.json({ error: "id required" }, { status: 400 });
 
-  return NextResponse.json({ ok: true, items: PRODUCTS });
+  const updated = updateProduct(body.id, { name: body.name, price: body.price });
+  if (!updated) return NextResponse.json({ error: "not found" }, { status: 404 });
+
+  return NextResponse.json({ ok: true, item: updated });
 }
